@@ -1,0 +1,10 @@
+# Machine-consumed text rides byte-exact: the gen templates are emitted
+# verbatim into generated projects (a generated ci_yml carrying CRLF
+# breaks the generated project's Linux CI shell steps), and the test
+# fixtures are string-pinned by the suites. Everything else normalizes
+# to LF in the index; binaries stay untouched.
+* text=auto
+*.png -text
+*.woff2 -text
+crates/rush-gen/templates/** -text
+crates/rush-gen/tests/fixtures/** -text
