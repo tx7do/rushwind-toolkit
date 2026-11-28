@@ -41,15 +41,19 @@ pub enum FieldKind {
     /// proto `double`，实体可空 `Option<f64>`。
     Float64,
     /// proto `google.protobuf.Timestamp`，实体可空
-    /// `Option<chrono::NaiveDateTime>`——house 实体时间列的形态
-    /// （identity 的 start_at/end_at、message 的 read_at 同款）；线上
-    /// proto3 JSON 下是 RFC3339 字符串（pbjson serde，与标准尾段
-    /// created_at 的线上形状一致）。落库 `timestamp`（无时区）。
+    /// `Option<chrono::NaiveDateTime>`——naive 落库风味：存量库的
+    /// `timestamp without time zone` 列（db pull 内省）与显式
+    /// `--field x:timestamp` 规格走这味（sqlx OID 兼容是硬约束，生成
+    /// 实体的 chrono 类型必须与列对得上）；线上 proto3 JSON 下是
+    /// RFC3339 字符串（pbjson serde）。落库 `timestamp`（无时区）。
     Timestamp,
     /// proto 同为 `google.protobuf.Timestamp`，实体可空
     /// `Option<chrono::DateTime<chrono::FixedOffset>>`——timestamptz
     /// 列的风味（seaorm-support time.rs 的 datetime_to_ts/ts_to_datetime
-    /// 面正是为它准备的）。线上形状与 Timestamp 无差别，落库才分。
+    /// 面正是为它准备的）。标准尾段三列（created_at/updated_at/
+    /// deleted_at）的落库形态即此味：列类型本身携带瞬间与偏移，程序层
+    /// 写错时数据库至少留有 tz 级冗余可对账。线上形状与 Timestamp 无
+    /// 差别，落库才分。
     TimestampTz,
     /// 文本列枚举（仓内模式，见 data.rs "Enum columns carry the enum
     /// names as text"：proto enum → prost 按 i32 匹配 → 文本列）。
@@ -1532,9 +1536,9 @@ pub struct Model {{
     pub created_by: Option<i64>,
     pub updated_by: Option<i64>,
     pub deleted_by: Option<i64>,
-    pub created_at: Option<chrono::NaiveDateTime>,
-    pub updated_at: Option<chrono::NaiveDateTime>,
-    pub deleted_at: Option<chrono::NaiveDateTime>,
+    pub created_at: Option<chrono::DateTime<chrono::FixedOffset>>,
+    pub updated_at: Option<chrono::DateTime<chrono::FixedOffset>>,
+    pub deleted_at: Option<chrono::DateTime<chrono::FixedOffset>>,
 }}
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -1643,9 +1647,8 @@ fn mapper_fields(spec: &EntitySpec) -> String {
             }
             FieldKind::Timestamp | FieldKind::TimestampTz => {
                 // 实体时间 → wire Timestamp。走框架全路径（不依赖各下游
-                // state.rs 的再导出面——timestamptz 的 datetime_to_ts/
-                // ts_to_datetime 目前没有任何仓再导出）；标准尾段三列
-                // 仍走 crate::state 的既有习语。
+                // state.rs 的再导出面）——业务时间字段与标准尾段三列
+                // （timestamptz 形态，datetime_to_ts）同一习语。
                 let convert = if field.kind == FieldKind::Timestamp {
                     "naive_to_ts"
                 } else {
@@ -1880,9 +1883,9 @@ use proto::proto::pagination::PagingRequest;
         created_by: r.created_by.map(|v| v as u64),
         updated_by: r.updated_by.map(|v| v as u64),
         deleted_by: r.deleted_by.map(|v| v as u64),
-        created_at: r.created_at.and_then(crate::state::naive_to_ts),
-        updated_at: r.updated_at.and_then(crate::state::naive_to_ts),
-        deleted_at: r.deleted_at.and_then(crate::state::naive_to_ts),
+        created_at: r.created_at.and_then(rushwind_storage_seaorm_support::time::datetime_to_ts),
+        updated_at: r.updated_at.and_then(rushwind_storage_seaorm_support::time::datetime_to_ts),
+        deleted_at: r.deleted_at.and_then(rushwind_storage_seaorm_support::time::datetime_to_ts),
 {tenant_name_row}    }}
 }}
 
@@ -2215,7 +2218,7 @@ mod tests {
 
         let svc = service_file(&spec);
         // 出向：NaiveDateTime → Timestamp（框架全路径，不依赖下游 state
-        // 的再导出面；尾段三列仍走 crate::state 习语）。
+        // 的再导出面；显式 timestamp 规格即此味）。
         assert!(svc.contains(
             "expires_at: r.expires_at.and_then(rushwind_storage_seaorm_support::time::naive_to_ts),"
         ));
@@ -2248,12 +2251,33 @@ mod tests {
         assert!(
             tz_entity.contains("pub published_at: Option<chrono::DateTime<chrono::FixedOffset>>,")
         );
+        // 标准尾段三列的落库形态即 timestamptz（列类型自身携带瞬间与
+        // 偏移——程序层写错时数据库至少留有 tz 级冗余可对账），mapper
+        // 走框架 datetime_to_ts 全路径，与业务时间字段同一习语。
+        assert!(
+            tz_entity.contains("pub created_at: Option<chrono::DateTime<chrono::FixedOffset>>,",)
+        );
+        assert!(
+            tz_entity.contains("pub updated_at: Option<chrono::DateTime<chrono::FixedOffset>>,")
+        );
+        assert!(
+            tz_entity.contains("pub deleted_at: Option<chrono::DateTime<chrono::FixedOffset>>,")
+        );
         let tz_svc = service_file(&tz_spec);
         assert!(tz_svc.contains(
             "published_at: r.published_at.and_then(rushwind_storage_seaorm_support::time::datetime_to_ts),"
         ));
         assert!(tz_svc.contains(
             "published_at: Set(data.published_at.as_ref().and_then(rushwind_storage_seaorm_support::time::ts_to_datetime)),"
+        ));
+        assert!(tz_svc.contains(
+            "created_at: r.created_at.and_then(rushwind_storage_seaorm_support::time::datetime_to_ts),"
+        ));
+        assert!(tz_svc.contains(
+            "updated_at: r.updated_at.and_then(rushwind_storage_seaorm_support::time::datetime_to_ts),"
+        ));
+        assert!(tz_svc.contains(
+            "deleted_at: r.deleted_at.and_then(rushwind_storage_seaorm_support::time::datetime_to_ts),"
         ));
         let tz_msg = message_proto(&tz_spec);
         assert!(tz_msg.contains("optional google.protobuf.Timestamp published_at = 2 ["));

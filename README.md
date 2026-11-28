@@ -116,7 +116,10 @@ rush gen entity widget --field code:string --code-field code --check
 i32↔文本转换函数、`@default` 为未识别值回退。时间字段按仓内习语生成：
 proto `google.protobuf.Timestamp`、实体 chrono 列、边界转换走
 `rushwind-storage-seaorm-support` 的 time 助手（两味分别用 naive 与
-FixedOffset 对）。
+FixedOffset 对）。标准尾段三列（created_at/updated_at/deleted_at）按
+house 现行形态落 **timestamptz**（`DateTime<FixedOffset>`——列类型自身
+携带瞬间与偏移，是程序层写错时的 tz 级冗余防线）；`timestamp` 规格仅供
+存量 naive 列的内省与显式需要。
 
 生成物：
 
