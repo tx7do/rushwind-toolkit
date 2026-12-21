@@ -1,6 +1,6 @@
 <div align="center">
 
-# rushwind-toolkit
+# RushWind Toolkit · 疾风
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-1.81+-DEA584?logo=rust)](https://www.rust-lang.org/)
