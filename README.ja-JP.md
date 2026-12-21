@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo/rushwind-icon.svg" alt="RushWind Toolkit" width="128">
+
 # rushwind-toolkit
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)

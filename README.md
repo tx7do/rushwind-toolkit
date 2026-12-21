@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo/rushwind-icon.svg" alt="RushWind Toolkit · 疾风" width="128">
+
 # RushWind Toolkit · 疾风
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
