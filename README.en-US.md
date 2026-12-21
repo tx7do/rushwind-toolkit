@@ -28,9 +28,11 @@ contract-driven admin scaffold).
 Positioning: only what has no counterpart on the RushWind side — not an
 everything-box. Contract and route generation is already covered by
 rushwind-gen-http inside `build.rs` (protos in; route tables, error
-mappings, and service traits out, zero hand-written routing), watching
-and cross-compilation belong to the cargo ecosystem, and frontend page
-generation is out of scope for this repository.
+mappings, and service traits out, zero hand-written routing), and
+watching and cross-compilation belong to the cargo ecosystem. The gap
+this repository fills is precisely generating the two halves: the full
+backend entity chain (`rush gen entity`) and frontend CRUD page groups
+in three stacks (`rush gen pages`, React / Vben / Element).
 
 ## Install
 

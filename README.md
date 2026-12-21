@@ -24,8 +24,9 @@ RushWind 生态工具箱：[`rush` CLI](#命令) + [`rush-gen` 核心库](#仓�
 
 定位：只做 RushWind 侧没有对应物的那部分，不做全家桶——契约与路由生成已由
 `build.rs` 里的 rushwind-gen-http 覆盖（proto 进来，路由表、错误映射、服务
-trait 出去，零手写），watch 与交叉编译交给 cargo 生态，前端页面生成不在本仓
-范围。
+trait 出去，零手写），watch 与交叉编译交给 cargo 生态；本仓补的缺口恰是
+生成这两半：实体后端全链（`rush gen entity`）与前端 CRUD 页面组
+（React / Vben / Element 三栈，`rush gen pages`）。
 
 ## 安装
 
